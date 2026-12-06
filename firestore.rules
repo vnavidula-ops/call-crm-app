@@ -1,0 +1,585 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection validation probe used on startup
+    match /test/connection {
+      allow get: if request.auth != null;
+    }
+
+    // ---------- Core Security Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email is string && request.auth.token.email.lower() == 'vnavidula@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isActiveStaff() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (
+          exists(/databases/$(database)/documents/staff/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.active == true
+        )
+      );
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'extension3cx', 'phone', 'active', 'canExport', 'canImport', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['ADMIN', 'STAFF']
+        && data.active is bool
+        && isValidOptionalString(data, 'extension3cx', 20)
+        && isValidOptionalString(data, 'phone', 30)
+        && (!('canExport' in data) || data.canExport is bool)
+        && (!('canImport' in data) || data.canImport is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffInvite(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'extension3cx', 'phone', 'active', 'canExport', 'canImport', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['ADMIN', 'STAFF']
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && isValidOptionalString(data, 'extension3cx', 20)
+        && isValidOptionalString(data, 'phone', 30)
+        && (!('canExport' in data) || data.canExport is bool)
+        && (!('canImport' in data) || data.canImport is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompany(data) {
+      return data.keys().hasAll(['name', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'businessCategory', 'phone', 'email', 'address', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 150
+        && isValidOptionalString(data, 'businessCategory', 100)
+        && isValidOptionalString(data, 'phone', 30)
+        && isValidOptionalString(data, 'email', 160)
+        && isValidOptionalString(data, 'address', 300)
+        && isValidId(data.createdBy)
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['customerName', 'mobileNumber', 'assignedStaffId', 'assignedStaffName', 'customerStatus', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'customerIdCode', 'customerName', 'companyName', 'contactPerson', 'mobileNumber',
+          'whatsappNumber', 'email', 'address', 'businessCategory', 'requirements', 'remarks',
+          'assignedStaffId', 'assignedStaffName', 'firstContactDate', 'lastContactDate',
+          'customerStatus', 'businessCardImageUrl', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'customerIdCode', 40)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidOptionalString(data, 'companyName', 150)
+        && isValidOptionalString(data, 'contactPerson', 120)
+        && data.mobileNumber is string && data.mobileNumber.size() >= 3 && data.mobileNumber.size() <= 30
+        && isValidOptionalString(data, 'whatsappNumber', 30)
+        && isValidOptionalString(data, 'email', 160)
+        && isValidOptionalString(data, 'address', 300)
+        && isValidOptionalString(data, 'businessCategory', 100)
+        && isValidOptionalString(data, 'requirements', 1000)
+        && isValidOptionalString(data, 'remarks', 1000)
+        && isValidId(data.assignedStaffId)
+        && data.assignedStaffName is string && data.assignedStaffName.size() >= 1 && data.assignedStaffName.size() <= 100
+        && isValidOptionalString(data, 'firstContactDate', 30)
+        && isValidOptionalString(data, 'lastContactDate', 30)
+        && data.customerStatus in ['Lead', 'Active', 'Positive', 'Negative', 'Closed Business', 'Inactive']
+        && isValidOptionalString(data, 'businessCardImageUrl', 120000)
+        && isValidId(data.createdBy)
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCallRecord(data) {
+      return data.keys().hasAll(['customerName', 'phoneNumber', 'direction', 'callSource', 'callDate', 'callTime', 'durationSeconds', 'staffId', 'staffName', 'callStatus', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'dedupeKey', 'customerId', 'customerName', 'companyName', 'contactPerson',
+          'phoneNumber', 'businessType', 'direction', 'callSource', 'simSlot',
+          'simCompanyLabel', 'callDate', 'callTime', 'durationSeconds', 'staffId',
+          'staffName', 'requirements', 'remarks', 'callStatus', 'followUpDate',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'dedupeKey', 160)
+        && isValidOptionalString(data, 'customerId', 128)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidOptionalString(data, 'companyName', 150)
+        && isValidOptionalString(data, 'contactPerson', 120)
+        && data.phoneNumber is string && data.phoneNumber.size() >= 3 && data.phoneNumber.size() <= 30
+        && isValidOptionalString(data, 'businessType', 100)
+        && data.direction in ['INCOMING', 'OUTGOING', 'MISSED']
+        && data.callSource in ['SIM 1', 'SIM 2', '3CX', 'MANUAL']
+        && isValidOptionalString(data, 'simSlot', 30)
+        && isValidOptionalString(data, 'simCompanyLabel', 60)
+        && data.callDate is string && data.callDate.size() >= 8 && data.callDate.size() <= 20
+        && data.callTime is string && data.callTime.size() >= 4 && data.callTime.size() <= 20
+        && data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && isValidId(data.staffId)
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 100
+        && isValidOptionalString(data, 'requirements', 1000)
+        && isValidOptionalString(data, 'remarks', 1000)
+        && data.callStatus in ['Positive', 'Negative', 'Follow-up Required', 'Closed Business', 'No Answer', 'Missed Call']
+        && isValidOptionalString(data, 'followUpDate', 30)
+        && isValidId(data.createdBy)
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisitRecord(data) {
+      return data.keys().hasAll(['customerName', 'visitDate', 'visitTime', 'location', 'staffId', 'staffName', 'visitResult', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'customerId', 'customerName', 'companyName', 'contactPerson', 'visitDate',
+          'visitTime', 'location', 'staffId', 'staffName', 'businessRequirement',
+          'discussionDetails', 'visitResult', 'nextFollowUpDate', 'remarks',
+          'photoUrl', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'customerId', 128)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidOptionalString(data, 'companyName', 150)
+        && isValidOptionalString(data, 'contactPerson', 120)
+        && data.visitDate is string && data.visitDate.size() >= 8 && data.visitDate.size() <= 20
+        && data.visitTime is string && data.visitTime.size() >= 4 && data.visitTime.size() <= 20
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 250
+        && isValidId(data.staffId)
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 100
+        && isValidOptionalString(data, 'businessRequirement', 1000)
+        && isValidOptionalString(data, 'discussionDetails', 2000)
+        && data.visitResult in ['Positive', 'Negative', 'Follow-up Required', 'Closed Business']
+        && isValidOptionalString(data, 'nextFollowUpDate', 30)
+        && isValidOptionalString(data, 'remarks', 1000)
+        && isValidOptionalString(data, 'photoUrl', 120000)
+        && isValidId(data.createdBy)
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFollowUp(data) {
+      return data.keys().hasAll(['customerName', 'followUpDate', 'followUpTime', 'reminderEnabled', 'staffId', 'staffName', 'description', 'status', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'customerId', 'customerName', 'companyName', 'phoneNumber', 'followUpDate',
+          'followUpTime', 'reminderEnabled', 'staffId', 'staffName', 'description',
+          'status', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'customerId', 128)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidOptionalString(data, 'companyName', 150)
+        && isValidOptionalString(data, 'phoneNumber', 30)
+        && data.followUpDate is string && data.followUpDate.size() >= 8 && data.followUpDate.size() <= 20
+        && data.followUpTime is string && data.followUpTime.size() >= 4 && data.followUpTime.size() <= 20
+        && data.reminderEnabled is bool
+        && isValidId(data.staffId)
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 100
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1000
+        && data.status in ['Pending', 'Completed', 'Postponed', 'Cancelled']
+        && isValidId(data.createdBy)
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessDeal(data) {
+      return data.keys().hasAll(['customerName', 'productRequirements', 'stage', 'businessValue', 'staffId', 'staffName', 'dealDate', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'customerId', 'customerName', 'companyName', 'contactNumber', 'productRequirements',
+          'stage', 'businessValue', 'currency', 'staffId', 'staffName', 'dealDate', 'notes',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'customerId', 128)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidOptionalString(data, 'companyName', 150)
+        && isValidOptionalString(data, 'contactNumber', 30)
+        && data.productRequirements is string && data.productRequirements.size() >= 1 && data.productRequirements.size() <= 1000
+        && data.stage in ['New Opportunity', 'Positive', 'Negative', 'Closed Business']
+        && (data.businessValue is int || data.businessValue is float) && data.businessValue >= 0
+        && isValidOptionalString(data, 'currency', 10)
+        && isValidId(data.staffId)
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 100
+        && data.dealDate is string && data.dealDate.size() >= 8 && data.dealDate.size() <= 20
+        && isValidOptionalString(data, 'notes', 1000)
+        && isValidId(data.createdBy)
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWhatsAppTemplate(data) {
+      return data.keys().hasAll(['name', 'category', 'body', 'isActive', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'body', 'isActive', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category in ['Welcome Message', 'Live Price Message', 'Product Information', 'Location Details', 'Follow-up Message', 'Custom Message']
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.isActive is bool
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll(['companyName', 'sim1Label', 'sim2Label', 'threeCxEnabled', 'notificationsEnabled', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'companyName', 'companyPhone', 'companyEmail', 'companyAddress', 'companyLogoUrl',
+          'sim1Label', 'sim2Label', 'threeCxEnabled', 'threeCxServerUrl',
+          'threeCxWebhookSecretConfigured', 'whatsappAccounts', 'businessCategories',
+          'notificationsEnabled', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 150
+        && isValidOptionalString(data, 'companyPhone', 40)
+        && isValidOptionalString(data, 'companyEmail', 160)
+        && isValidOptionalString(data, 'companyAddress', 300)
+        && isValidOptionalString(data, 'companyLogoUrl', 120000)
+        && data.sim1Label is string && data.sim1Label.size() >= 1 && data.sim1Label.size() <= 60
+        && data.sim2Label is string && data.sim2Label.size() >= 1 && data.sim2Label.size() <= 60
+        && data.threeCxEnabled is bool
+        && isValidOptionalString(data, 'threeCxServerUrl', 300)
+        && (!('threeCxWebhookSecretConfigured' in data) || data.threeCxWebhookSecretConfigured is bool)
+        && (!('whatsappAccounts' in data) || (data.whatsappAccounts is list && data.whatsappAccounts.size() <= 10 && (data.whatsappAccounts.size() == 0 || data.whatsappAccounts[0] is map)))
+        && (!('businessCategories' in data) || (data.businessCategories is list && data.businessCategories.size() <= 40 && (data.businessCategories.size() == 0 || data.businessCategories[0] is string)))
+        && data.notificationsEnabled is bool
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['entityType', 'entityId', 'action', 'actorUid', 'actorName', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['entityType', 'entityId', 'action', 'actorUid', 'actorName', 'summary', 'changes', 'createdAt'])
+        && data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 40
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.action in ['CREATE', 'UPDATE', 'DELETE', 'IMPORT', 'BACKUP']
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && isValidOptionalString(data, 'changes', 2000)
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidStaffMember(incoming())
+        && incoming().role == 'ADMIN'
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(adminId) && isAdmin() && isValidStaffMember(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().uid == existing().uid;
+      allow delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    match /staff/{staffId} {
+      allow get: if isValidId(staffId) && (isAdmin() || (isSignedIn() && request.auth.uid == staffId));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(staffId) && isValidStaffMember(incoming())
+        && incoming().uid == staffId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isSignedIn()
+            && request.auth.uid == staffId
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'STAFF'
+            && exists(/databases/$(database)/documents/staff_invites/$(request.auth.token.email))
+          )
+        );
+      allow update: if isValidId(staffId) && isValidStaffMember(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().uid == existing().uid
+        && (
+          isAdmin() ||
+          (
+            isSignedIn()
+            && request.auth.uid == staffId
+            && incoming().role == existing().role
+            && incoming().active == existing().active
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'extension3cx', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(staffId) && isAdmin();
+    }
+
+    match /staff_invites/{inviteEmail} {
+      allow get: if isSignedIn() && (isAdmin() || request.auth.token.email == inviteEmail);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidStaffInvite(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidStaffInvite(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().createdBy == existing().createdBy;
+      allow delete: if isAdmin();
+    }
+
+    match /companies/{companyId} {
+      allow get: if isValidId(companyId) && isActiveStaff();
+      allow list: if isAdmin() || (isActiveStaff() && resource.data.createdBy == request.auth.uid);
+      allow create: if isValidId(companyId) && isActiveStaff() && isValidCompany(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(companyId) && isActiveStaff() && isValidCompany(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'businessCategory', 'phone', 'email', 'address', 'updatedBy', 'updatedAt'])
+        );
+      allow delete: if isValidId(companyId) && isAdmin();
+    }
+
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isActiveStaff()
+        && (isAdmin() || existing().assignedStaffId == request.auth.uid);
+      allow list: if isAdmin()
+        || (isActiveStaff() && resource.data.assignedStaffId == request.auth.uid);
+      allow create: if isValidId(customerId) && isActiveStaff() && isValidCustomer(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().assignedStaffId == request.auth.uid);
+      allow update: if isValidId(customerId) && isActiveStaff() && isValidCustomer(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().assignedStaffId == request.auth.uid
+            && incoming().assignedStaffId == existing().assignedStaffId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerIdCode', 'customerName', 'companyName', 'contactPerson',
+              'mobileNumber', 'whatsappNumber', 'email', 'address', 'businessCategory',
+              'requirements', 'remarks', 'lastContactDate', 'customerStatus',
+              'businessCardImageUrl', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    match /calls/{callId} {
+      allow get: if isValidId(callId) && isActiveStaff()
+        && (isAdmin() || existing().staffId == request.auth.uid);
+      allow list: if isAdmin()
+        || (isActiveStaff() && resource.data.staffId == request.auth.uid);
+      allow create: if isValidId(callId) && isActiveStaff() && isValidCallRecord(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().staffId == request.auth.uid);
+      allow update: if isValidId(callId) && isActiveStaff() && isValidCallRecord(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().staffId == request.auth.uid
+            && incoming().staffId == existing().staffId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerId', 'customerName', 'companyName', 'contactPerson', 'phoneNumber',
+              'businessType', 'direction', 'callSource', 'simSlot', 'simCompanyLabel',
+              'callDate', 'callTime', 'durationSeconds', 'requirements', 'remarks',
+              'callStatus', 'followUpDate', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(callId) && isAdmin();
+    }
+
+    match /visits/{visitId} {
+      allow get: if isValidId(visitId) && isActiveStaff()
+        && (isAdmin() || existing().staffId == request.auth.uid);
+      allow list: if isAdmin()
+        || (isActiveStaff() && resource.data.staffId == request.auth.uid);
+      allow create: if isValidId(visitId) && isActiveStaff() && isValidVisitRecord(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().staffId == request.auth.uid);
+      allow update: if isValidId(visitId) && isActiveStaff() && isValidVisitRecord(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().staffId == request.auth.uid
+            && incoming().staffId == existing().staffId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerId', 'customerName', 'companyName', 'contactPerson', 'visitDate',
+              'visitTime', 'location', 'businessRequirement', 'discussionDetails',
+              'visitResult', 'nextFollowUpDate', 'remarks', 'photoUrl', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(visitId) && isAdmin();
+    }
+
+    match /followups/{followupId} {
+      allow get: if isValidId(followupId) && isActiveStaff()
+        && (isAdmin() || existing().staffId == request.auth.uid);
+      allow list: if isAdmin()
+        || (isActiveStaff() && resource.data.staffId == request.auth.uid);
+      allow create: if isValidId(followupId) && isActiveStaff() && isValidFollowUp(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().staffId == request.auth.uid);
+      allow update: if isValidId(followupId) && isActiveStaff() && isValidFollowUp(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().staffId == request.auth.uid
+            && incoming().staffId == existing().staffId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerId', 'customerName', 'companyName', 'phoneNumber', 'followUpDate',
+              'followUpTime', 'reminderEnabled', 'description', 'status', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(followupId) && isAdmin();
+    }
+
+    match /deals/{dealId} {
+      allow get: if isValidId(dealId) && isActiveStaff()
+        && (isAdmin() || existing().staffId == request.auth.uid);
+      allow list: if isAdmin()
+        || (isActiveStaff() && resource.data.staffId == request.auth.uid);
+      allow create: if isValidId(dealId) && isActiveStaff() && isValidBusinessDeal(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().staffId == request.auth.uid);
+      allow update: if isValidId(dealId) && isActiveStaff() && isValidBusinessDeal(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().staffId == request.auth.uid
+            && incoming().staffId == existing().staffId
+            && (existing().stage != 'Closed Business')
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerId', 'customerName', 'companyName', 'contactNumber',
+              'productRequirements', 'stage', 'businessValue', 'currency',
+              'dealDate', 'notes', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(dealId) && isAdmin();
+    }
+
+    match /whatsapp_templates/{templateId} {
+      allow get: if isValidId(templateId) && isActiveStaff();
+      allow list: if isAdmin() || (isActiveStaff() && resource.data.isActive == true);
+      allow create: if isValidId(templateId) && isAdmin() && isValidWhatsAppTemplate(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(templateId) && isAdmin() && isValidWhatsAppTemplate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'body', 'isActive', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isActiveStaff();
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) && isAdmin() && isValidAppSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidAppSettings(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'companyPhone', 'companyEmail', 'companyAddress', 'companyLogoUrl',
+          'sim1Label', 'sim2Label', 'threeCxEnabled', 'threeCxServerUrl',
+          'threeCxWebhookSecretConfigured', 'whatsappAccounts', 'businessCategories',
+          'notificationsEnabled', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isActiveStaff() && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

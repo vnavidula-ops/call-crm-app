@@ -1,0 +1,276 @@
+{
+  "entities": {
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Authorized Call CRM team member (Admin or Staff, max 4 active staff).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["ADMIN", "STAFF"] },
+        "extension3cx": { "type": "string", "maxLength": 20 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "active": { "type": "boolean" },
+        "canExport": { "type": "boolean" },
+        "canImport": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Company directory record supporting dynamic customer-company association.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "businessCategory": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer profile with editable company association and staff ownership.",
+      "type": "object",
+      "properties": {
+        "customerIdCode": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 150 },
+        "contactPerson": { "type": "string", "maxLength": 120 },
+        "mobileNumber": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 300 },
+        "businessCategory": { "type": "string", "maxLength": 100 },
+        "requirements": { "type": "string", "maxLength": 1000 },
+        "remarks": { "type": "string", "maxLength": 1000 },
+        "assignedStaffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "assignedStaffName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "firstContactDate": { "type": "string", "maxLength": 30 },
+        "lastContactDate": { "type": "string", "maxLength": 30 },
+        "customerStatus": { "type": "string", "enum": ["Lead", "Active", "Positive", "Negative", "Closed Business", "Inactive"] },
+        "businessCardImageUrl": { "type": "string", "maxLength": 120000 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "mobileNumber", "assignedStaffId", "assignedStaffName", "customerStatus", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "CallRecord": {
+      "title": "CallRecord",
+      "description": "Incoming, outgoing, missed, or 3CX call record saved after staff review.",
+      "type": "object",
+      "properties": {
+        "dedupeKey": { "type": "string", "maxLength": 160 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 150 },
+        "contactPerson": { "type": "string", "maxLength": 120 },
+        "phoneNumber": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "businessType": { "type": "string", "maxLength": 100 },
+        "direction": { "type": "string", "enum": ["INCOMING", "OUTGOING", "MISSED"] },
+        "callSource": { "type": "string", "enum": ["SIM 1", "SIM 2", "3CX", "MANUAL"] },
+        "simSlot": { "type": "string", "maxLength": 30 },
+        "simCompanyLabel": { "type": "string", "maxLength": 60 },
+        "callDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "callTime": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "durationSeconds": { "type": "integer" },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "requirements": { "type": "string", "maxLength": 1000 },
+        "remarks": { "type": "string", "maxLength": 1000 },
+        "callStatus": { "type": "string", "enum": ["Positive", "Negative", "Follow-up Required", "Closed Business", "No Answer", "Missed Call"] },
+        "followUpDate": { "type": "string", "maxLength": 30 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "phoneNumber", "direction", "callSource", "callDate", "callTime", "durationSeconds", "staffId", "staffName", "callStatus", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "VisitRecord": {
+      "title": "VisitRecord",
+      "description": "Field or office customer visit log with discussion details and optional photo.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 150 },
+        "contactPerson": { "type": "string", "maxLength": 120 },
+        "visitDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "visitTime": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "businessRequirement": { "type": "string", "maxLength": 1000 },
+        "discussionDetails": { "type": "string", "maxLength": 2000 },
+        "visitResult": { "type": "string", "enum": ["Positive", "Negative", "Follow-up Required", "Closed Business"] },
+        "nextFollowUpDate": { "type": "string", "maxLength": 30 },
+        "remarks": { "type": "string", "maxLength": 1000 },
+        "photoUrl": { "type": "string", "maxLength": 120000 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "visitDate", "visitTime", "location", "staffId", "staffName", "visitResult", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "FollowUp": {
+      "title": "FollowUp",
+      "description": "Scheduled follow-up task with reminder metadata.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 150 },
+        "phoneNumber": { "type": "string", "maxLength": 30 },
+        "followUpDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "followUpTime": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "reminderEnabled": { "type": "boolean" },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["Pending", "Completed", "Postponed", "Cancelled"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "followUpDate", "followUpTime", "reminderEnabled", "staffId", "staffName", "description", "status", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "BusinessDeal": {
+      "title": "BusinessDeal",
+      "description": "Business opportunity tracking strictly separating Positive, Negative, and Closed Business.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 150 },
+        "contactNumber": { "type": "string", "maxLength": 30 },
+        "productRequirements": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "stage": { "type": "string", "enum": ["New Opportunity", "Positive", "Negative", "Closed Business"] },
+        "businessValue": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "dealDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "productRequirements", "stage", "businessValue", "staffId", "staffName", "dealDate", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "WhatsAppTemplate": {
+      "title": "WhatsAppTemplate",
+      "description": "Prepared WhatsApp message template managed by Admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["Welcome Message", "Live Price Message", "Product Information", "Location Details", "Follow-up Message", "Custom Message"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "isActive": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "body", "isActive", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global Call CRM settings including SIM mapping, 3CX integration, WhatsApp accounts, and company profile.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "maxLength": 150 },
+        "companyPhone": { "type": "string", "maxLength": 40 },
+        "companyEmail": { "type": "string", "maxLength": 160 },
+        "companyAddress": { "type": "string", "maxLength": 300 },
+        "companyLogoUrl": { "type": "string", "maxLength": 120000 },
+        "sim1Label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "sim2Label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "threeCxEnabled": { "type": "boolean" },
+        "threeCxServerUrl": { "type": "string", "maxLength": 300 },
+        "threeCxWebhookSecretConfigured": { "type": "boolean" },
+        "whatsappAccounts": { "type": "array" },
+        "businessCategories": { "type": "array" },
+        "notificationsEnabled": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyName", "sim1Label", "sim2Label", "threeCxEnabled", "notificationsEnabled", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit record tracking creations, edits, deletions, imports, and backups.",
+      "type": "object",
+      "properties": {
+        "entityType": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "enum": ["CREATE", "UPDATE", "DELETE", "IMPORT", "BACKUP"] },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "changes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entityType", "entityId", "action", "actorUid", "actorName", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Admin role sentinel documents keyed by Firebase Auth UID."
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff accounts and permissions (max 4 team members)."
+    },
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Shared company directory for dynamic call-company association."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer master records scoped by assignedStaffId for Staff and open to Admin."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallRecord" },
+      "description": "Call history records (SIM 1, SIM 2, 3CX, Manual) scoped by staffId."
+    },
+    "/visits/{visitId}": {
+      "schema": { "$ref": "#/entities/VisitRecord" },
+      "description": "Customer visit logs scoped by staffId."
+    },
+    "/followups/{followupId}": {
+      "schema": { "$ref": "#/entities/FollowUp" },
+      "description": "Smart follow-up reminders scoped by staffId."
+    },
+    "/deals/{dealId}": {
+      "schema": { "$ref": "#/entities/BusinessDeal" },
+      "description": "Business opportunities and closed deals scoped by staffId."
+    },
+    "/whatsapp_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/WhatsAppTemplate" },
+      "description": "WhatsApp message templates readable by staff, writable by Admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "System-wide SIM, 3CX, WhatsApp, and company settings."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit trail readable by Admin."
+    }
+  }
+}

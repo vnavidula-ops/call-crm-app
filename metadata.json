@@ -1,0 +1,6 @@
+{
+  "name": "Call CRM",
+  "description": "Private 4-staff Call CRM for call capture, customer & company management, visits, follow-ups, 3-account WhatsApp dispatch, and management PDF reporting.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
