@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Call CRM</string>
+    <string name="threecx_listener_label">Call CRM 3CX Call Listener</string>
+</resources>

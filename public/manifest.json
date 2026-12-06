@@ -1,0 +1,16 @@
+{
+  "name": "Call CRM - Multi-Brand",
+  "short_name": "Call CRM",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d0b",
+  "theme_color": "#10b981",
+  "description": "Call Tracking & CRM for Cash My Gold, Cash for Gold, Jewel Exchange & Ranlanka",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3135/3135706.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
